@@ -12,7 +12,7 @@ let rustLibPath = packageDir
 
 let package = Package(
     name: "Lokii",
-    defaultLocalization: "zh-Hans",
+    defaultLocalization: "en",
     platforms: [.macOS(.v13)],
     dependencies: [
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.0"),

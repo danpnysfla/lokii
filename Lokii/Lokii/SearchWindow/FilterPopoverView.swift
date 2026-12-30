@@ -96,12 +96,12 @@ public struct FilterPopoverView: View {
     }
 
     public static let fileTypeItems: [FileTypeItem] = [
-        FileTypeItem(type: .code, symbolName: "chevron.left.forwardslash.chevron.right", key: "filter.type.code", defaultName: "代码"),
-        FileTypeItem(type: .document, symbolName: "doc.text", key: "filter.type.document", defaultName: "文档"),
-        FileTypeItem(type: .image, symbolName: "photo", key: "filter.type.image", defaultName: "图片"),
-        FileTypeItem(type: .media, symbolName: "play.rectangle", key: "filter.type.media", defaultName: "多媒体"),
-        FileTypeItem(type: .archive, symbolName: "archivebox", key: "filter.type.archive", defaultName: "压缩包"),
-        FileTypeItem(type: .folder, symbolName: "folder", key: "filter.type.folder", defaultName: "文件夹")
+        FileTypeItem(type: .code, symbolName: "chevron.left.forwardslash.chevron.right", key: "filter.type.code", defaultName: "Code"),
+        FileTypeItem(type: .document, symbolName: "doc.text", key: "filter.type.document", defaultName: "Documents"),
+        FileTypeItem(type: .image, symbolName: "photo", key: "filter.type.image", defaultName: "Images"),
+        FileTypeItem(type: .media, symbolName: "play.rectangle", key: "filter.type.media", defaultName: "Media"),
+        FileTypeItem(type: .archive, symbolName: "archivebox", key: "filter.type.archive", defaultName: "Archives"),
+        FileTypeItem(type: .folder, symbolName: "folder", key: "filter.type.folder", defaultName: "Folders")
     ]
 
     public init(

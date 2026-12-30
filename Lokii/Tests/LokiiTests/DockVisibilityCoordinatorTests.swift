@@ -470,6 +470,17 @@ final class DockVisibilityCoordinatorTests: XCTestCase {
     }
 
     @MainActor
+    func testAutomaticUpdateChecksStayOffEvenWithASavedPreference() {
+        let key = "SUEnableAutomaticChecks"
+        let saved = UserDefaults.standard.object(forKey: key)
+        defer { UserDefaults.standard.set(saved, forKey: key) }
+        UserDefaults.standard.set(true, forKey: key)
+
+        XCTAssertFalse(AppUpdater.shared.automaticallyChecksForUpdates)
+        XCTAssertFalse(AppUpdater.shared.checkForUpdates())
+    }
+
+    @MainActor
     func testCheckForUpdatesSkipsBeforePresentingWhenUpdaterCannotCheck() {
         var beforePresentingCalled = false
         let started = AppUpdater.shared.checkForUpdates(isUserInitiated: true) {

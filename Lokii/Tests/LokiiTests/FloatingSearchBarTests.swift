@@ -1276,6 +1276,49 @@ final class FloatingSearchBarTests: XCTestCase {
         XCTAssertEqual(controller.inlineFilterBar.state.selectedTypes, [.code])
     }
 
+    func testLanguageChangeReloadsVisibleFloatingResults() throws {
+        _ = NSApplication.shared
+        var displayName: String? = "微信"
+        let session = SearchSession(
+            search: { _ in
+                FfiSearchResponse(
+                    results: [TestFixture.searchResult(
+                        name: "WeChat.app",
+                        path: "/Applications/WeChat.app",
+                        displayName: displayName
+                    )],
+                    error: nil,
+                    isCaseSensitive: false,
+                    effectiveMode: .auto,
+                    hint: nil,
+                    hasMore: false
+                )
+            },
+            scheduler: SearchSession.Scheduler(
+                background: { $0() },
+                main: { $0() },
+                mainAfter: { _, work in work.perform() }
+            )
+        )
+        let controller = FloatingSearchWindowController(engine: SearchEngine(), session: session)
+        controller.shouldReduceMotion = { true }
+        let panel = try XCTUnwrap(controller.window)
+        defer {
+            session.invalidate()
+            panel.orderOut(nil)
+        }
+
+        panel.orderFront(nil)
+        controller.searchField.stringValue = "wechat"
+        controller.performSearch(query: "wechat")
+        XCTAssertEqual(controller.results.first?.displayName, "微信")
+
+        displayName = nil
+        controller.refreshLocalization()
+        XCTAssertEqual(controller.results.count, 1)
+        XCTAssertNil(controller.results.first?.displayName)
+    }
+
     func testFloatingBarRecordsViewedQueryOnHideClearAndEscapeAndSkipsHandoff() throws {
         _ = NSApplication.shared
         let suiteName = "FloatingBarHistoryTests.\(UUID().uuidString)"

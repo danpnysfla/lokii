@@ -45,6 +45,8 @@ impl AliasCandidateMatch {
             search_mode: self.search_mode,
             display_name: Some(self.display_name),
             display_match_positions: self.display_match_positions,
+            system_name: None,
+            replaced_match_positions: Vec::new(),
         })
     }
 }
@@ -716,6 +718,8 @@ fn search_localized_disjunction(
                         search_mode: SearchMode::Substring,
                         display_name: Some(orig.to_owned()),
                         display_match_positions,
+                        system_name: None,
+                        replaced_match_positions: Vec::new(),
                     });
                 }
             }
@@ -801,9 +805,11 @@ fn merge_alias_matches(
     for (idx, item) in results.iter().enumerate() {
         by_path.insert(item.entry.path.clone(), idx);
     }
-    for alias_res in alias_matches {
+    for mut alias_res in alias_matches {
         if let Some(&idx) = by_path.get(&alias_res.entry.path) {
             if sort == SearchSort::Relevance && alias_res.score > results[idx].score {
+                alias_res.replaced_match_positions =
+                    std::mem::take(&mut results[idx].match_positions);
                 results[idx] = alias_res;
             }
         } else {
@@ -817,10 +823,11 @@ fn merge_alias_matches(
 
 #[inline]
 fn decorate_entry(item: &mut AdvancedSearchResult, alias_index: &LocalizedAliasIndex) {
-    if item.display_name.is_none() {
-        if let Some(dn) = alias_index.display_name_for_path(&item.entry.path) {
-            item.display_name = Some(dn.to_owned());
+    if let Some(aliases) = alias_index.entry_for_path(&item.entry.path) {
+        if item.display_name.is_none() {
+            item.display_name = Some(aliases.display_name.clone());
         }
+        item.system_name = aliases.system_name.clone();
     }
 }
 
@@ -1034,6 +1041,36 @@ mod tests {
                 String::new()
             },
         }
+    }
+
+    #[test]
+    fn replaced_disk_highlight_returns_when_the_alias_is_not_shown() {
+        use super::merge_alias_matches;
+        use crate::search::AdvancedSearchResult;
+
+        let hit = |score, positions| {
+            AdvancedSearchResult::from_disk_hit(
+                dir_entry("WeChat.app", "/Applications/WeChat.app", true),
+                score,
+                positions,
+                Vec::new(),
+                SearchMode::Substring,
+            )
+        };
+        let mut alias = hit(2.0, Vec::new());
+        alias.display_name = Some("微信".to_string());
+        alias.display_match_positions = vec![(0, 3)];
+        let mut results = vec![hit(1.0, vec![(0, 2)])];
+        merge_alias_matches(&mut results, vec![alias], 10, SearchSort::Relevance);
+
+        // Chinese UI: unchanged, only the alias is highlighted
+        assert_eq!(results[0].display_match_positions, vec![(0, 3)]);
+        assert!(results[0].match_positions.is_empty());
+
+        results[0].show_system_name_only();
+        assert_eq!(results[0].display_name, None);
+        assert!(results[0].display_match_positions.is_empty());
+        assert_eq!(results[0].match_positions, vec![(0, 2)]);
     }
 
     #[cfg(target_os = "macos")]

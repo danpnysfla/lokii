@@ -30,7 +30,7 @@ pub enum DockIconMode {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "GeneralConfigWire")]
 pub struct GeneralConfig {
-    /// UI language: "zh-Hans" (default) or "en".
+    /// UI language: "en" (default) or "zh-Hans".
     pub language: String,
     /// macOS Dock icon visibility policy.
     pub dock_icon_mode: DockIconMode,
@@ -92,10 +92,17 @@ impl From<GeneralConfigWire> for GeneralConfig {
     }
 }
 
+impl GeneralConfig {
+    /// Whether the UI is shown in Chinese; any other language never displays bundled Chinese names.
+    pub(crate) fn is_chinese(&self) -> bool {
+        self.language.to_ascii_lowercase().starts_with("zh")
+    }
+}
+
 impl Default for GeneralConfig {
     fn default() -> Self {
         Self {
-            language: "zh-Hans".to_string(),
+            language: "en".to_string(),
             dock_icon_mode: DockIconMode::WhenOpen,
             show_menu_bar_icon: true,
             terminal_bundle_id: "com.apple.Terminal".to_string(),
@@ -618,75 +625,75 @@ impl AppConfig {
     }
 }
 
-/// Default config.toml content with Chinese comments.
+/// Default config.toml content with English comments.
 /// Written to ~/.config/lokii/config.toml on first run.
-pub const DEFAULT_CONFIG_TOML: &str = r#"# Lokii 配置文件
-# 修改后大部分设置自动生效，快捷键需要重启应用
+pub const DEFAULT_CONFIG_TOML: &str = r#"# Lokii configuration file
+# Most changes apply automatically; shortcut changes require restarting the app
 
 [general]
-# 界面语言: "zh-Hans", "en"
-language = "zh-Hans"
+# Interface language: "en", "zh-Hans"
+language = "en"
 
-# 程序坞图标显示策略: "always"（始终）, "when_open"（仅窗口打开时）, "never"（从不）
+# Dock icon: "always", "when_open" (only while a window is open), "never"
 dock_icon_mode = "when_open"
 
-# 是否在顶部菜单栏显示常驻图标（关闭后仍可通过全局快捷键或重新打开 Lokii 唤起）
+# Show the menu bar icon (when off, use the global shortcut or reopen Lokii to bring it up)
 show_menu_bar_icon = true
 
-# 未输入搜索词时是否隐藏默认文件列表
+# Hide the default file list when the search field is empty
 hide_results_when_empty = true
 
-# 搜索结果默认排序方式: "relevance"（相关度）, "modified_desc"（修改日期从新到旧）, "modified_asc"（修改日期从旧到新）,
-# "created_desc"（创建日期从新到旧）, "created_asc"（创建日期从旧到新）, "size_desc"（大小从大到小）, "size_asc"（大小从小到大）
+# Default sort order for results: "relevance", "modified_desc" (newest modified first), "modified_asc" (oldest modified first),
+# "created_desc" (newest created first), "created_asc" (oldest created first), "size_desc" (largest first), "size_asc" (smallest first)
 default_sort = "relevance"
 
 [index]
-# 索引目录列表（支持 ~ 表示用户主目录）
+# Folders to index (~ means your home folder)
 index_paths = ["~"]
 
-# 是否自动索引应用程序目录（/Applications 与系统应用目录，仅收录应用本身；若目录已在 index_paths 中则按常规规则索引）
+# Also index the application folders (/Applications and the system ones; only the apps themselves, unless the folder is already in index_paths)
 index_apps = false
 
-# 按完整文件名或目录名精确排除；目录命中时也跳过其子树
+# Exclude exact file or folder names; a matching folder is skipped with everything inside it
 exclude = ["node_modules", ".git", ".DS_Store", "target", ".Trash", ".hg", ".svn", "build", "dist", ".next", ".nuxt", ".cache", ".venv", "venv", "__pycache__", "DerivedData", "Pods", "Carthage", "Contents", "logs", "tmp", "temp", "coverage", ".idea", ".vscode", "vendor", "out", "bin", "obj", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".tox", "xcshareddata", "xcuserdata"]
 
-# 按单个文件名或目录名匹配通配符，如 ["~$*", "*.tmp", "报告?.pdf"]；支持 *, ?, [], {}
+# Exclude file or folder names by pattern, e.g. ["~$*", "*.tmp", "report?.pdf"]; supports *, ?, [], {}
 exclude_globs = []
 
-# 排除的路径前缀（支持 ~，前缀匹配）
+# Path prefixes to exclude (~ is supported)
 exclude_paths = ["/System", "/Library", "/private", "/bin", "/sbin", "/usr", "/dev", "/Volumes", "/opt", "~/Library", "~/.Trash", "~/.cache", "~/.npm", "~/.pnpm-store", "~/.yarn", "~/.cargo/registry", "~/.cargo/git", "~/.rustup", "~/.gradle/caches", "~/.m2/repository", "~/.bun", "~/.deno", "~/.nvm", "~/.orbstack", "~/.docker"]
 
-# 是否索引隐藏文件和目录（以 . 开头的）
+# Index hidden files and folders (names starting with .)
 include_hidden = false
 
-# 索引隐藏文件时是否仍排除 .ssh、.gnupg、.aws 等凭据目录
+# Still exclude credential folders such as .ssh, .gnupg and .aws when indexing hidden files
 exclude_sensitive = true
 
-# 受保护的名字：exclude_sensitive 打开时，这些目录/文件即使索引隐藏文件也不收录
+# Protected names: never indexed while exclude_sensitive is on, even when hidden files are indexed
 sensitive_names = [".ssh", ".gnupg", ".aws", ".kube", ".docker", ".password-store", ".netrc", ".git-credentials", ".npmrc", ".pypirc", ".authinfo", ".msmtprc"]
 
-# 搜索结果最大返回数量
+# Maximum number of search results
 max_results = 500
 
-# 是否为已挂载网络卷启用实时文件事件监听（默认开启；即时捕获本机写入及支持 SMB 目录变更通知的 NAS 远端改动）
+# Watch mounted network volumes for live changes (on by default; catches local writes, and remote edits on NAS servers that support SMB change notifications)
 network_live_watch = true
 
-# 是否按设定间隔自动重扫在线网络卷（不支持远端通知的服务端可开启兜底；默认关闭以避免唤醒休眠中的 NAS 硬盘）
+# Rescan online network volumes at a set interval (a fallback for servers without change notifications; off by default so sleeping NAS disks stay asleep)
 network_rescan_enabled = false
 
-# 开启自动重扫后，在线网络卷的重扫间隔（分钟，默认 1440 即 24 小时）
+# Rescan interval for online network volumes, in minutes (default 1440 = 24 hours)
 network_rescan_minutes = 1440
 
 [window]
-# 窗口失去焦点时是否自动隐藏
+# Hide the window when it loses focus
 hide_on_blur = true
 
-# 是否记住窗口位置（下次打开时恢复）
+# Remember the window position and restore it next time
 remember_position = false
 
 [shortcut]
-# 全局快捷键，用于显示/隐藏搜索窗口
-# 格式: 修饰键+按键，例如 "Cmd+Shift+Space", "Cmd+Alt+F"
+# Global shortcut that shows or hides the search window
+# Format: modifiers+key, e.g. "Cmd+Shift+Space", "Cmd+Alt+F"
 toggle_window = "Cmd+Shift+Space"
 "#;
 
@@ -1108,7 +1115,7 @@ toggle_window = "Cmd+Alt+F"
     #[test]
     fn test_general_config_defaults() {
         let config = GeneralConfig::default();
-        assert_eq!(config.language, "zh-Hans");
+        assert_eq!(config.language, "en");
         assert_eq!(config.dock_icon_mode, DockIconMode::WhenOpen);
         assert_eq!(config.terminal_bundle_id, "com.apple.Terminal");
     }
@@ -1343,7 +1350,7 @@ volume_rescan = [
 
         assert!(config_path.exists());
         let content = fs::read_to_string(&config_path).unwrap();
-        assert!(content.contains("索引目录列表"));
+        assert!(content.contains("language = \"en\""));
         assert!(content.contains("[index]"));
         assert!(content.contains("[window]"));
         assert!(content.contains("[shortcut]"));
@@ -1386,7 +1393,7 @@ max_results = 200
 
     #[test]
     fn test_default_config_toml_content() {
-        assert!(DEFAULT_CONFIG_TOML.contains("索引目录列表"));
+        assert!(DEFAULT_CONFIG_TOML.is_ascii());
         assert!(DEFAULT_CONFIG_TOML.contains("[index]"));
         assert!(DEFAULT_CONFIG_TOML.contains("[window]"));
         assert!(DEFAULT_CONFIG_TOML.contains("[shortcut]"));
@@ -1528,6 +1535,24 @@ max_results = 200
         let backup_path = tmp.path().join("config.toml.bak");
         assert!(backup_path.exists(), "corrupted config.toml must be backed up");
         assert_eq!(fs::read_to_string(&backup_path).unwrap(), corrupted);
+    }
+
+    #[test]
+    fn new_config_defaults_to_english_and_keeps_a_saved_language() {
+        let dir = tempfile::tempdir().unwrap();
+        let config_path = dir.path().join("config.toml");
+
+        let (created, error) = load_or_create_config_in(dir.path());
+        assert_eq!(error, None);
+        assert_eq!(created.general.language, "en");
+        assert!(!created.general.is_chinese());
+        let (reloaded, _) = load_or_create_config_in(dir.path());
+        assert_eq!(reloaded.general.language, "en");
+
+        fs::write(&config_path, "[general]\nlanguage = \"zh-Hans\"\n").unwrap();
+        let (saved, _) = load_or_create_config_in(dir.path());
+        assert_eq!(saved.general.language, "zh-Hans");
+        assert!(saved.general.is_chinese());
     }
 
     #[test]

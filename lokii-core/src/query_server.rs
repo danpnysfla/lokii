@@ -327,6 +327,21 @@ fn write_json_line(stream: &UnixStream, payload: &impl Serialize) -> std::io::Re
     (&*stream).write_all(&out)
 }
 
+/// Shards for one CLI request; the UI language is read per request so a switch applies immediately.
+fn collect_query_shards(
+    store: &IndexStore,
+    coordinator: Option<&VolumeCoordinator>,
+    config_store: &ConfigStore,
+    include_offline: bool,
+) -> Vec<search::ShardHandle> {
+    let mut shards = search::collect_shards(store, coordinator, include_offline);
+    let system_names_only = !config_store.read().general.is_chinese();
+    for shard in &mut shards {
+        shard.system_names_only = system_names_only;
+    }
+    shards
+}
+
 fn compute_empty_hint(
     result_count: usize,
     query: &str,
@@ -375,7 +390,7 @@ fn handle_connection(
 
         let enum_req =
             request.to_enumerate_request(search::CLI_MAX_PAGE_LIMIT, None, request.max_results);
-        let shards = search::collect_shards(store, coordinator, enum_req.include_offline);
+        let shards = collect_query_shards(store, coordinator, config_store, enum_req.include_offline);
         let summary = match search::execute_stream(&shards, &enum_req, |batch| {
             write_json_line(
                 &stream,
@@ -444,7 +459,7 @@ fn handle_connection(
         }
         let enum_req =
             request.to_enumerate_request(search::CLI_MAX_PAGE_LIMIT, None, request.max_results);
-        let shards = search::collect_shards(store, coordinator, enum_req.include_offline);
+        let shards = collect_query_shards(store, coordinator, config_store, enum_req.include_offline);
         let count_outcome = search::execute_count(&shards, &enum_req);
         let hint = if count_outcome.error.is_none() {
             compute_empty_hint(
@@ -483,7 +498,7 @@ fn handle_connection(
             None => config_max_results,
         };
         let enum_req = request.to_enumerate_request(limit, request.cursor.clone(), None);
-        let shards = search::collect_shards(store, coordinator, enum_req.include_offline);
+        let shards = collect_query_shards(store, coordinator, config_store, enum_req.include_offline);
         let page = search::execute_page(&shards, &enum_req);
         if let Some(error) = page.error {
             Response {
@@ -993,12 +1008,51 @@ mod tests {
             created_at: 1700000000,
             extension: "app".to_string(),
         }]);
-        let config_store = ConfigStore::new(AppConfig::default());
-        std::thread::spawn(move || serve(listener, store, config_store, MAX_CONNECTIONS));
+        let mut config = AppConfig::default();
+        config.general.language = "zh-Hans".to_string();
+        let config_store = ConfigStore::new(config.clone());
+        let server_config = config_store.clone();
+        std::thread::spawn(move || serve(listener, store, server_config, MAX_CONNECTIONS));
 
         let resp = query(&sock_path, r#"{"q":"微信"}"#);
         assert_eq!(resp.results.len(), 1);
         assert_eq!(resp.results[0].name, "WeChat.app");
         assert_eq!(resp.display_names.get(&0).map(String::as_str), Some("微信"));
+
+        // Switching the running app to English drops the Chinese name but keeps the alias searchable.
+        config.general.language = "en".to_string();
+        config_store.update(config);
+        let resp = query(&sock_path, r#"{"q":"微信"}"#);
+        assert_eq!(resp.results.len(), 1);
+        assert_eq!(resp.results[0].name, "WeChat.app");
+        assert!(resp.display_names.is_empty());
+    }
+
+    #[test]
+    fn english_mode_never_serves_chinese_display_names() {
+        use crate::search::query::alias_index::fixtures::seed_english_mac;
+
+        let dir = tempfile::tempdir().unwrap();
+        let sock_path = dir.path().join("query.sock");
+        let listener = UnixListener::bind(&sock_path).unwrap();
+        let store = IndexStore::new();
+        seed_english_mac(&store);
+        let config_store = ConfigStore::new(AppConfig::default());
+        std::thread::spawn(move || serve(listener, store, config_store, MAX_CONNECTIONS));
+
+        // Text query, plain listing and name-sorted listing each build their rows differently.
+        for request in [
+            r#"{"q":"微信"}"#,
+            r#"{"q":"weixin","sort":"path_asc"}"#,
+            r#"{"q":"type:folder"}"#,
+            r#"{"q":"type:folder","sort":"path_asc"}"#,
+        ] {
+            let resp = query(&sock_path, request);
+            assert_eq!(resp.error, None, "{request}");
+            assert!(!resp.results.is_empty(), "{request}");
+            for name in resp.display_names.values() {
+                assert!(name.is_ascii(), "{request} displayed {name}");
+            }
+        }
     }
 }

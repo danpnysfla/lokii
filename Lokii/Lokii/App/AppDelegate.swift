@@ -53,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let config = engine.getConfig()
 
         // 在创建任何 UI 之前加载语言包
-        L10n.configure(language: config?.general.language ?? "zh-Hans")
+        L10n.configure(language: config?.general.language ?? "en")
 
         // 应用存储的外观主题
         ThemeManager.shared.applyCurrentTheme()

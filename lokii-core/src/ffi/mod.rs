@@ -636,6 +636,11 @@ impl LokiiCore {
         );
         let has_more = outcome.results.len() > effective_limit;
         outcome.results.truncate(effective_limit);
+        if !self.config_store.read().general.is_chinese() {
+            for item in &mut outcome.results {
+                item.result.show_system_name_only();
+            }
+        }
         let hint = if outcome.results.is_empty() {
             let cfg = self.config_store.read();
             crate::filter::empty_results_hint_with_scope(
@@ -787,7 +792,8 @@ impl LokiiCore {
     /// Pure in-memory aggregation of largest indexed files across selected scopes.
     pub fn query_large_files(&self, request: FfiLargeFilesRequest) -> FfiLargeFilesResponse {
         let core_request: crate::large_files::LargeFilesRequest = request.into();
-        match crate::large_files::query_large_files(&self.store, &self.volumes, &core_request) {
+        let chinese = self.config_store.read().general.is_chinese();
+        match crate::large_files::query_large_files(&self.store, &self.volumes, &core_request, chinese) {
             Ok(report) => report.into(),
             Err(message) => FfiLargeFilesResponse {
                 items: Vec::new(),

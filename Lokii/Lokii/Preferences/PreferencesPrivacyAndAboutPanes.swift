@@ -219,11 +219,9 @@ struct PreferencesAboutPane: View {
             Section(L("prefs.about.update.section")) {
                 SettingsToggleRow(
                     L("prefs.about.update.automatic"),
-                    isOn: Binding(
-                        get: { updater.automaticallyChecksForUpdates },
-                        set: { updater.automaticallyChecksForUpdates = $0 }
-                    )
+                    isOn: .constant(updater.automaticallyChecksForUpdates)
                 )
+                .disabled(true)
 
                 LabeledContent {
                     HStack(spacing: 8) {

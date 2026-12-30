@@ -362,7 +362,7 @@ fn config_patch_preserves_keys_the_frontend_does_not_model() {
     }"#;
     let merged_terminal = merge_config_patch(&base, patch_terminal).expect("patch should merge");
     assert_eq!(merged_terminal.general.terminal_bundle_id, "com.googlecode.iterm2");
-    assert_eq!(merged_terminal.general.language, "zh-Hans");
+    assert_eq!(merged_terminal.general.language, "en");
     assert_eq!(merged_terminal.general.dock_icon_mode, config::DockIconMode::WhenOpen);
 
     // 显式新字段优先于同补丁内遗留字段
@@ -1449,6 +1449,74 @@ fn concurrent_update_config_from_json_serializes_without_lost_updates() {
     assert_eq!(in_mem.general.dock_icon_mode, config::DockIconMode::Never);
     assert!(in_mem.window.remember_position);
     assert_eq!(in_mem.index.max_results, 321);
+}
+
+/// The window, tooltips and floating bar all render these two fields.
+#[test]
+fn display_names_follow_the_ui_language_without_a_stale_cache() {
+    let cache_dir = tempfile::tempdir().unwrap();
+    let core = LokiiCore::for_test(
+        cache_dir.path().to_path_buf(),
+        AppConfig::default(),
+        Arc::new(Vec::new),
+    );
+    crate::search::query::alias_index::fixtures::seed_english_mac(&core.store);
+    let first = |query: &str| {
+        core.search(query.to_string(), FfiSearchMode::Auto, FfiCaseSensitivity::Auto)
+            .results
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| panic!("no result for {query}"))
+    };
+    let set_language = |language: &str| {
+        let mut config = core.get_config();
+        config.general.language = language.to_string();
+        assert!(core.update_config(config));
+    };
+
+    let chinese_queries = [
+        ("微信", "WeChat.app"),
+        ("weixin", "WeChat.app"),
+        ("备忘录", "Notes.app"),
+        ("桌面", "Desktop"),
+        ("文稿", "Documents"),
+        ("/^微/", "WeChat.app"),
+        ("*微信*", "WeChat.app"),
+        ("微信 | 备忘录", "WeChat.app"),
+    ];
+    // English (default) -> Chinese -> English again
+    for round in 0..2 {
+        for (query, name) in chinese_queries {
+            let hit = first(query);
+            if !query.contains('|') {
+                assert_eq!(hit.name, name, "query={query}");
+            }
+            assert_eq!(hit.display_name, None, "query={query}");
+            assert!(hit.display_match_positions.is_empty(), "query={query}");
+            assert!(hit.match_positions.is_empty(), "nothing visible matched {query}");
+        }
+        // Names that macOS itself reports are still shown, highlighted only when they matched.
+        let lark = first("飞书");
+        assert_eq!(lark.display_name.as_deref(), Some("Feishu"));
+        assert!(lark.display_match_positions.is_empty());
+        let lark = first("feishu");
+        assert_eq!(lark.display_name.as_deref(), Some("Feishu"));
+        assert_eq!(lark.display_match_positions.len(), 1);
+        assert_eq!(lark.display_match_positions[0].end, 6);
+        // The disk name keeps its own highlight.
+        let wechat = first("wechat");
+        assert_eq!(wechat.display_name, None);
+        assert_eq!(wechat.match_positions[0].end, 6);
+
+        if round == 0 {
+            set_language("zh-Hans");
+            let hit = first("微信");
+            assert_eq!(hit.display_name.as_deref(), Some("微信"));
+            assert_eq!(hit.display_match_positions[0].end, 6);
+            assert_eq!(first("Desktop").display_name.as_deref(), Some("桌面"));
+            set_language("en");
+        }
+    }
 }
 
 #[test]

@@ -14,6 +14,9 @@ const MAX_CACHE_ENTRIES: usize = 2_048;
 pub(crate) struct LocalizedAliasSet {
     /// 首选展示名（例如 `"微信"`、`"备忘录"`、`"桌面"`）；无非冗余别名时为 `None`。
     pub(crate) display_name: Option<String>,
+    /// Name reported by macOS itself, when it differs from the name on disk.
+    /// The only alternative name shown when the UI language is not Chinese.
+    pub(crate) system_name: Option<String>,
     /// 去重后的可检索别名集合，按展示优先级排序（首选展示名排在首位）。
     pub(crate) aliases: Vec<String>,
 }
@@ -406,7 +409,7 @@ pub(crate) fn extract_app_localized_names(path: &Path, disk_name: &str) -> Local
     for item in zh_hans_aliases {
         push_unique(&mut aliases, item);
     }
-    if let Some(os) = os_name {
+    if let Some(os) = os_name.clone() {
         push_unique(&mut aliases, os);
     }
     for item in other_aliases {
@@ -415,6 +418,7 @@ pub(crate) fn extract_app_localized_names(path: &Path, disk_name: &str) -> Local
 
     LocalizedAliasSet {
         display_name: Some(display_name),
+        system_name: os_name,
         aliases,
     }
 }
@@ -579,12 +583,13 @@ pub(crate) fn extract_system_dir_localized_names(
     for &alias in spec.aliases {
         push_unique(&mut aliases, alias.to_owned());
     }
-    if let Some(os) = os_name {
+    if let Some(os) = os_name.clone() {
         push_unique(&mut aliases, os);
     }
 
     Some(LocalizedAliasSet {
         display_name: Some(display_name),
+        system_name: os_name,
         aliases,
     })
 }
@@ -688,6 +693,7 @@ mod tests {
 
         let extracted = extract_app_localized_names(&app, "WeChat.app");
         assert_eq!(extracted.display_name.as_deref(), Some("微信"));
+        assert_eq!(extracted.system_name, None);
         assert_eq!(extracted.aliases, vec!["微信"]);
     }
 
@@ -759,11 +765,13 @@ mod tests {
         let desktop_aliases =
             extract_system_dir_localized_names(&desktop, "Desktop", Some(&home)).unwrap();
         assert_eq!(desktop_aliases.display_name.as_deref(), Some("桌面"));
+        assert_eq!(desktop_aliases.system_name, None);
         assert!(desktop_aliases.aliases.contains(&"桌面".to_string()));
 
         let docs_aliases =
             extract_system_dir_localized_names(&docs, "Documents", Some(&home)).unwrap();
         assert_eq!(docs_aliases.display_name.as_deref(), Some("文稿"));
+        assert_eq!(docs_aliases.system_name, None);
         assert_eq!(docs_aliases.aliases, vec!["文稿", "文档", "我的文档"]);
 
         assert!(

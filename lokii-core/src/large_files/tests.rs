@@ -204,6 +204,8 @@ fn query_rejects_offline_scope_and_guards_sibling_path_boundary() {
     };
     let err = query_large_files_with_inputs(&primary, &shards, &offline_req).unwrap_err();
     assert!(matches!(err, LargeFilesError::ScopeVolumeOffline(_)));
+    assert!(err.message(false).starts_with("The volume containing this folder is offline"));
+    assert!(err.message(true).starts_with("目标目录所在卷"));
 
     let sibling_req = LargeFilesRequest {
         scope_path: Some("/Volumes/ExtDisk2/Movies".to_string()),
@@ -371,6 +373,6 @@ fn query_normalizes_raw_path_parents_and_deduplicates_primary_under_online_shard
     // 公开入口 `query_large_files` 可直接配合 `VolumeCoordinator` 正常运行。
     let cache_dir = tempfile::tempdir().unwrap();
     let volumes = VolumeCoordinator::new(cache_dir.path().to_path_buf());
-    let pub_report = query_large_files(&primary, &volumes, &req).unwrap();
+    let pub_report = query_large_files(&primary, &volumes, &req, false).unwrap();
     assert_eq!(pub_report.items.len(), 2);
 }
