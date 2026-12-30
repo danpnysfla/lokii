@@ -82,12 +82,17 @@ pub(crate) enum LargeFilesError {
     ScopeVolumeOffline(String),
 }
 
-impl std::fmt::Display for LargeFilesError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::InvalidCategory(cat) => write!(f, "不支持的大文件分类：{cat}"),
-            Self::ScopeVolumeOffline(path) => {
-                write!(f, "目标目录所在卷当前处于离线或未挂载状态，无法查询：{path}")
+impl LargeFilesError {
+    /// Message shown in the Large Files window, in the current UI language.
+    fn message(&self, chinese: bool) -> String {
+        match (self, chinese) {
+            (Self::InvalidCategory(cat), true) => format!("不支持的大文件分类：{cat}"),
+            (Self::InvalidCategory(cat), false) => format!("Unsupported file category: {cat}"),
+            (Self::ScopeVolumeOffline(path), true) => {
+                format!("目标目录所在卷当前处于离线或未挂载状态，无法查询：{path}")
+            }
+            (Self::ScopeVolumeOffline(path), false) => {
+                format!("The volume containing this folder is offline or not mounted: {path}")
             }
         }
     }
@@ -408,9 +413,10 @@ pub fn query_large_files(
     primary: &IndexStore,
     volumes: &VolumeCoordinator,
     request: &LargeFilesRequest,
+    chinese: bool,
 ) -> Result<LargeFilesReport, String> {
     let shards = volumes.volume_shard_snapshots();
-    query_large_files_with_inputs(primary, &shards, request).map_err(|err| err.to_string())
+    query_large_files_with_inputs(primary, &shards, request).map_err(|err| err.message(chinese))
 }
 
 pub(crate) fn query_large_files_with_inputs(

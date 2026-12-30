@@ -456,6 +456,18 @@ final class ToolkitUITests: XCTestCase {
         }
     }
 
+    func testEnglishStringsContainNoChineseExceptTheLanguageLabel() throws {
+        let zh = try XCTUnwrap(NSDictionary(contentsOf: TestFixture.repoFileURL(
+            "Lokii/Lokii/Resources/zh-Hans.lproj/Localizable.strings")) as? [String: String])
+        let en = try XCTUnwrap(NSDictionary(contentsOf: TestFixture.repoFileURL(
+            "Lokii/Lokii/Resources/en.lproj/Localizable.strings")) as? [String: String])
+        XCTAssertFalse(en.isEmpty)
+        XCTAssertEqual(Set(zh.keys), Set(en.keys))
+
+        let chinese = en.filter { $0.value.range(of: "\\p{Han}", options: .regularExpression) != nil }
+        XCTAssertEqual(chinese, ["prefs.language.zh-Hans": "中文"])
+    }
+
     private func parseLocalizationKeys(in content: String) -> Set<String> {
         var keys = Set<String>()
         for line in content.components(separatedBy: .newlines) {

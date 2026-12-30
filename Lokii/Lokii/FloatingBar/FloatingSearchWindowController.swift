@@ -921,15 +921,17 @@ final class FloatingSearchWindowController: NSWindowController {
         }
         let newDefaultSort = engine.getConfig()?.general.defaultSort ?? .relevance
         if session.updateDefaultSort(newDefaultSort) {
-            let query = searchField.stringValue
-            if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                if window?.isVisible == true {
-                    needsSearchRefreshOnShow = false
-                    performSearch(query: query)
-                } else {
-                    needsSearchRefreshOnShow = true
-                }
-            }
+            refreshCurrentResults()
+        }
+    }
+
+    private func refreshCurrentResults() {
+        let query = searchField.stringValue
+        guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        if window?.isVisible == true {
+            performSearch(query: query)
+        } else {
+            needsSearchRefreshOnShow = true
         }
     }
 
@@ -944,6 +946,8 @@ final class FloatingSearchWindowController: NSWindowController {
         searchInput.reloadLocalization()
         tableView.rowContextMenu?.refreshLocalizedTitles()
         tableView.reloadData()
+        // Display names in the current rows were resolved for the previous language.
+        refreshCurrentResults()
     }
 
     /// 悬浮条只以检索图标位的转圈指示后台建库 / 重建，阶段结束后按当前输入刷新结果

@@ -229,7 +229,7 @@ build_app() {
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key>
-    <string>zh-Hans</string>
+    <string>en</string>
     <key>CFBundleDisplayName</key>
     <string>${app_name}</string>
     <key>CFBundleExecutable</key>
@@ -263,7 +263,7 @@ build_app() {
     <key>SUFeedURL</key>
     <string>https://huangy7.github.io/lokii/updates/${arch_flag}.xml</string>
     <key>SUEnableAutomaticChecks</key>
-    <true/>
+    <false/>
     <key>SUUpdateCheckInterval</key>
     <integer>86400</integer>
     <key>SUAutomaticallyUpdate</key>

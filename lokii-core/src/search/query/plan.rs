@@ -649,9 +649,28 @@ pub struct AdvancedSearchResult {
     pub display_name: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub display_match_positions: Vec<(usize, usize)>,
+    /// Name reported by macOS when it differs from the name on disk.
+    #[serde(skip)]
+    pub(crate) system_name: Option<String>,
+    /// Disk-name highlights of the hit that a better-scoring alias replaced.
+    #[serde(skip)]
+    pub(crate) replaced_match_positions: Vec<(usize, usize)>,
 }
 
 impl AdvancedSearchResult {
+    /// Show only the macOS name (or just the file name), never the alias that matched the query.
+    /// Highlights computed for a name that is no longer shown are dropped.
+    pub(crate) fn show_system_name_only(&mut self) {
+        let system_name = self.system_name.take();
+        if self.display_name != system_name {
+            self.display_name = system_name;
+            self.display_match_positions.clear();
+        }
+        if self.match_positions.is_empty() {
+            self.match_positions = std::mem::take(&mut self.replaced_match_positions);
+        }
+    }
+
     /// 构建仅基于磁盘路径与文件名命中的检索结果，可选展示元数据默认留空。
     pub(crate) fn from_disk_hit(
         entry: FileEntry,
@@ -668,6 +687,8 @@ impl AdvancedSearchResult {
             search_mode,
             display_name: None,
             display_match_positions: Vec::new(),
+            system_name: None,
+            replaced_match_positions: Vec::new(),
         }
     }
 }

@@ -15,25 +15,15 @@ final class AppUpdater: NSObject, ObservableObject, SPUUpdaterDelegate {
     private var observations: [NSKeyValueObservation] = []
     private var userInitiated = false
 
-    var automaticallyChecksForUpdates: Bool {
-        get {
-            controller?.updater.automaticallyChecksForUpdates
-                ?? (UserDefaults.standard.object(forKey: "SUEnableAutomaticChecks") as? Bool ?? true)
-        }
-        set {
-            objectWillChange.send()
-            if let updater = controller?.updater {
-                updater.automaticallyChecksForUpdates = newValue
-            } else {
-                UserDefaults.standard.set(newValue, forKey: "SUEnableAutomaticChecks")
-            }
-        }
-    }
+    /// Always off in this fork: the update feed belongs to the official build, which would replace this one.
+    let automaticallyChecksForUpdates = false
 
     func start() {
         guard controller == nil else { return }
         let controller = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: self, userDriverDelegate: nil)
         self.controller = controller
+        // A preference saved by the official build overrides Info.plist, so switch it off explicitly.
+        controller.updater.automaticallyChecksForUpdates = false
         observations = [
             controller.updater.observe(\.sessionInProgress, options: [.initial, .new]) { [weak self] updater, _ in
                 let inProgress = updater.sessionInProgress

@@ -234,6 +234,8 @@ pub struct ShardHandle {
     pub active_path: Option<String>,
     pub volume_name: Option<String>,
     pub is_offline: bool,
+    /// Show only names reported by macOS, never bundled Chinese aliases (non-Chinese UI).
+    pub(crate) system_names_only: bool,
 }
 
 impl ShardHandle {
@@ -244,6 +246,7 @@ impl ShardHandle {
             active_path: None,
             volume_name: None,
             is_offline: false,
+            system_names_only: false,
         }
     }
 
@@ -279,6 +282,7 @@ pub fn collect_shards(
                 active_path: Some(snap.active_configured_path),
                 volume_name: Some(snap.display_name),
                 is_offline: snap.is_offline,
+                system_names_only: false,
             });
         }
     }
@@ -597,7 +601,13 @@ fn run_existing_search_shards(
             is_offline: s.is_offline,
         })
         .collect();
-    search_shards(&search_shards_vec, &search_req, req.include_offline)
+    let mut outcome = search_shards(&search_shards_vec, &search_req, req.include_offline);
+    if shards.iter().any(|s| s.system_names_only) {
+        for item in &mut outcome.results {
+            item.result.show_system_name_only();
+        }
+    }
+    outcome
 }
 
 fn for_each_matching_zone_ordinal(
@@ -702,10 +712,15 @@ fn materialize_with_alias(
     let view = read.view(EntryId(ord))?;
     let entry = view.materialize();
     let display_name = if shard.supports_localized_aliases() {
-        let alias_index = localized_aliases_for(read);
-        alias_index
-            .display_name_for_path(&entry.path)
-            .map(str::to_owned)
+        localized_aliases_for(read)
+            .entry_for_path(&entry.path)
+            .and_then(|aliases| {
+                if shard.system_names_only {
+                    aliases.system_name.clone()
+                } else {
+                    Some(aliases.display_name.clone())
+                }
+            })
     } else {
         None
     };

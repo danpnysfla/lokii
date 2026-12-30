@@ -33,7 +33,7 @@
     <key>SUFeedURL</key>
     <string>https://huangy7.github.io/lokii/updates/$(CURRENT_ARCH).xml</string>
     <key>SUEnableAutomaticChecks</key>
-    <true/>
+    <false/>
     <key>SUUpdateCheckInterval</key>
     <integer>86400</integer>
     <key>SUAutomaticallyUpdate</key>

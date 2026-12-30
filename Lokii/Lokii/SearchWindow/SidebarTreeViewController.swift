@@ -938,7 +938,7 @@ extension SidebarTreeViewController: NSOutlineViewDataSource {
             }
             return node.children[index]
         }
-        fatalError("未知侧边栏节点类型")
+        fatalError("Unknown sidebar node type")
     }
 }
 

@@ -24,6 +24,7 @@ pub(crate) struct LocalizedEntryAliases {
     pub(crate) ordinal: usize,
     pub(crate) path: String,
     pub(crate) display_name: String,
+    pub(crate) system_name: Option<String>,
     pub(crate) variants: Vec<AliasVariant>,
 }
 
@@ -36,10 +37,15 @@ pub(crate) struct LocalizedAliasIndex {
 
 impl LocalizedAliasIndex {
     #[inline]
-    pub(crate) fn display_name_for_path(&self, path: &str) -> Option<&str> {
+    pub(crate) fn entry_for_path(&self, path: &str) -> Option<&LocalizedEntryAliases> {
         self.by_path
             .get(path)
             .and_then(|&idx| self.entries.get(idx))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn display_name_for_path(&self, path: &str) -> Option<&str> {
+        self.entry_for_path(path)
             .map(|entry| entry.display_name.as_str())
     }
 }
@@ -228,6 +234,7 @@ pub(crate) fn build_localized_alias_index_with(
                 None => continue,
             },
         };
+        let system_name = alias_set.system_name.clone();
         let Some((display_name, variants)) = build_variants(alias_set) else {
             continue;
         };
@@ -237,6 +244,7 @@ pub(crate) fn build_localized_alias_index_with(
             ordinal: candidate.ordinal,
             path: candidate.path,
             display_name,
+            system_name,
             variants,
         });
     }
@@ -269,6 +277,75 @@ pub(crate) fn path_may_affect_aliases(path: &str) -> bool {
     is_app_bundle_name(name)
         || is_system_dir_candidate_name(name)
         || find_ascii_ignore_case(path.as_bytes(), b".app").is_some()
+}
+
+#[cfg(test)]
+pub(crate) mod fixtures {
+    use super::*;
+    use crate::indexer::{FileEntry, IndexStore};
+
+    /// What an English macOS reports: a name equal to the one on disk yields no `system_name`.
+    struct EnglishMac;
+
+    impl LocalizedNameResolver for EnglishMac {
+        fn home_dir(&self) -> Option<&Path> {
+            Some(Path::new("/Users/tester"))
+        }
+
+        fn resolve_app(&self, _path: &Path, disk_name: &str, _modified: u64) -> LocalizedAliasSet {
+            match disk_name {
+                "WeChat.app" => alias_set("微信", None),
+                "Notes.app" => alias_set("备忘录", None),
+                "Lark.app" => alias_set("飞书", Some("Feishu")),
+                _ => LocalizedAliasSet::default(),
+            }
+        }
+
+        fn resolve_system_dir(&self, _path: &Path, disk_name: &str) -> Option<LocalizedAliasSet> {
+            match disk_name {
+                "Desktop" => Some(alias_set("桌面", None)),
+                "Documents" => Some(alias_set("文稿", None)),
+                _ => None,
+            }
+        }
+    }
+
+    fn alias_set(chinese: &str, system: Option<&str>) -> LocalizedAliasSet {
+        let mut aliases: Vec<String> = system.map(str::to_owned).into_iter().collect();
+        aliases.push(chinese.to_owned());
+        LocalizedAliasSet {
+            display_name: aliases.first().cloned(),
+            system_name: system.map(str::to_owned),
+            aliases,
+        }
+    }
+
+    pub(crate) fn seed_english_mac(store: &IndexStore) {
+        store.replace(
+            [
+                "/Applications/WeChat.app",
+                "/Applications/Lark.app",
+                "/System/Applications/Notes.app",
+                "/Users/tester/Desktop",
+                "/Users/tester/Documents",
+            ]
+            .into_iter()
+            .map(|path| {
+                let name = split_path(path).1;
+                FileEntry {
+                    name: name.to_string(),
+                    path: path.to_string(),
+                    is_dir: true,
+                    size: 0,
+                    modified: 1_700_000_000,
+                    created_at: 1_700_000_000,
+                    extension: name.strip_suffix(".app").map_or("", |_| "app").to_string(),
+                }
+            })
+            .collect(),
+        );
+        localized_aliases_for_with(&store.read(), &EnglishMac);
+    }
 }
 
 #[cfg(test)]
@@ -338,6 +415,7 @@ mod tests {
             "/Applications/WeChat.app".to_string(),
             LocalizedAliasSet {
                 display_name: Some("微信".to_string()),
+                system_name: None,
                 aliases: vec!["微信".to_string(), "weixin".to_string()],
             },
         );
@@ -345,6 +423,7 @@ mod tests {
             "/Applications/WeChat.app/Contents/MacOS/Helper.app".to_string(),
             LocalizedAliasSet {
                 display_name: Some("助手".to_string()),
+                system_name: None,
                 aliases: vec!["助手".to_string()],
             },
         );
@@ -354,6 +433,7 @@ mod tests {
             "/Users/tester/Desktop".to_string(),
             LocalizedAliasSet {
                 display_name: Some("桌面".to_string()),
+                system_name: None,
                 aliases: vec!["桌面".to_string()],
             },
         );
@@ -361,6 +441,7 @@ mod tests {
             "/Users/tester/Documents".to_string(),
             LocalizedAliasSet {
                 display_name: Some("文稿".to_string()),
+                system_name: None,
                 aliases: vec!["文稿".to_string(), "文档".to_string()],
             },
         );
@@ -368,6 +449,7 @@ mod tests {
             "/Applications".to_string(),
             LocalizedAliasSet {
                 display_name: Some("应用程序".to_string()),
+                system_name: None,
                 aliases: vec!["应用程序".to_string()],
             },
         );

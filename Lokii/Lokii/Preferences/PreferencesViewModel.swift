@@ -95,7 +95,7 @@ class PreferencesViewModel: ObservableObject {
         }
     }
 
-    @Published var language: String = "zh-Hans" {
+    @Published var language: String = "en" {
         didSet {
             guard language != oldValue else { return }
             saveGeneralConfig()
